@@ -1,0 +1,51 @@
+# Arquivo: inventory-system/docker-compose.yml
+
+version: '3.8'
+
+services:
+  # 1. Serviço de Banco de Dados PostgreSQL
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: inventory_postgres
+    restart: always
+    environment:
+      # As credenciais que o Spring Boot usa no application.properties
+      POSTGRES_USER: devuser
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: inventory_db
+    ports:
+      - "5432:5432" # Mapeamento para acesso via DBeaver (ou outra ferramenta)
+    volumes:
+      # Volume para persistir os dados do banco mesmo se o container for parado/removido
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devuser"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Serviço de Backend (Spring Boot)
+  backend-app:
+    # A base será criada a partir do nosso Dockerfile, que definiremos em breve
+    # Por enquanto, mantemos a imagem temporária para o compose funcionar
+    image: openjdk:21-jdk-slim # Usamos o JDK 21 que é a base do nosso projeto
+    container_name: inventory_backend_app
+    restart: on-failure
+    ports:
+      - "8080:8080" # Mapeia a porta da API para a sua máquina
+    volumes:
+      # Mapeia o código do seu backend para dentro do container
+      - ./backend:/app
+    working_dir: /app
+    # Executa o Spring Boot assim que o container subir (após o DB)
+    command: ["./mvnw", "spring-boot:run"]
+    
+    # Boa Prática: O backend só inicia depois que o DB estiver pronto
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+
+# Volume definido para persistência de dados
+volumes:
+  postgres_data:
+  
